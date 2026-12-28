@@ -1,0 +1,80 @@
+name: Build và đăng release
+
+# Đẩy lên main: chỉ build và kiểm tra.
+# Tạo tag v*, hoặc bấm "Run workflow" trên nhánh main: build, kiểm tra rồi đăng release.
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 22
+      - name: Kiểm tra số phiên bản
+        id: version
+        shell: bash
+        run: |
+          v=$(node -p "require('./package.json').version")
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "v$v" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME không khớp với phiên bản $v trong package.json"; exit 1
+          fi
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+      - run: npm ci
+      - run: npm test
+      - run: npm run dist -- --publish never
+      - name: Mở thử file exe trên Windows
+        shell: bash
+        run: node test/smoke.mjs "release/ValoTune-${{ steps.version.outputs.version }}.exe"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always()
+        with:
+          name: anh-kiem-tra
+          path: shots/
+          if-no-files-found: ignore
+          retention-days: 14
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: exe
+          path: release/ValoTune-${{ steps.version.outputs.version }}.exe
+          if-no-files-found: error
+          retention-days: 14
+
+  release:
+    needs: build
+    if: github.ref_type == 'tag' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: exe
+          path: out
+      - name: Đăng release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          if gh release view "v$VERSION" >/dev/null 2>&1; then
+            echo "::error::Bản v$VERSION đã có. Hãy tăng version trong package.json trước."; exit 1
+          fi
+          printf '\nSHA-256: `%s`\n' "$(sha256sum "out/ValoTune-$VERSION.exe" | cut -d' ' -f1)" >> release-notes.md
+          gh release create "v$VERSION" "out/ValoTune-$VERSION.exe" --target "$GITHUB_SHA" --title "ValoTune $VERSION" --notes-file release-notes.md

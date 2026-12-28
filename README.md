@@ -2,9 +2,10 @@
 
 Ứng dụng Windows giúp tìm cấu hình Valorant hợp với bạn: DPI, sens, ADS và ống ngắm, màu địch, màu tâm, tay cầm súng, màu màn hình, cùng phòng tập và tối ưu Windows.
 
-- Chạy: mở `ValoTune-1.1.0.exe` (không cần cài).
+- Chạy: tải file exe ở [Releases](https://github.com/Issak002/ung-dung-toi-uu-cai-at-valorant/releases) rồi mở (không cần cài).
 - Tự build: `npm install`, rồi `npm start` để chạy thử hoặc `npm run dist` để tạo file exe.
 - Kiểm thử phần tính toán: `npm test`.
+- Ra bản mới: tăng version bằng `npm version 1.2.0 --no-git-tag-version`, đẩy lên `main`, rồi vào Actions > Build và đăng release > Run workflow.
 
 | File | Việc |
 |---|---|
