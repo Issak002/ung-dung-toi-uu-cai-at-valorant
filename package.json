@@ -1,0 +1,56 @@
+{
+  "name": "valotune",
+  "version": "1.1.0",
+  "description": "Tim cau hinh Valorant hop voi ban",
+  "main": "main.js",
+  "scripts": {
+    "build": "node build.mjs",
+    "start": "node build.mjs && electron .",
+    "test": "node --test test/core.test.mjs",
+    "dist": "node build.mjs && electron-builder --win --x64"
+  },
+  "keywords": [],
+  "author": "ValoTune",
+  "license": "MIT",
+  "devDependencies": {
+    "@fontsource/be-vietnam-pro": "^6.0.1",
+    "@fontsource/saira-condensed": "^6.0.1",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2",
+    "three": "^0.188.0"
+  },
+  "productName": "ValoTune",
+  "private": true,
+  "build": {
+    "appId": "app.valotune",
+    "files": [
+      "main.js",
+      "preload.js",
+      "optimizer.js",
+      "music.js",
+      "index.html",
+      "style.css",
+      "dist/**",
+      "assets/**",
+      "!node_modules/**"
+    ],
+    "directories": {
+      "output": "release"
+    },
+    "electronLanguages": [
+      "vi",
+      "en-US"
+    ],
+    "win": {
+      "target": [
+        "portable"
+      ],
+      "icon": "assets/icon.png"
+    },
+    "portable": {
+      "artifactName": "ValoTune-${version}.exe"
+    },
+    "compression": "normal"
+  }
+}
