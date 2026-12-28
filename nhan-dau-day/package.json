@@ -1,0 +1,49 @@
+{
+  "name": "nhan-dau-day",
+  "version": "1.0.0",
+  "description": "Tim cac chan noi nhau tren ban ve dien va xuat nhan dau day ra CSV",
+  "productName": "NhanDauDay",
+  "main": "main.js",
+  "type": "module",
+  "private": true,
+  "author": "NhanDauDay",
+  "license": "MIT",
+  "scripts": {
+    "build": "node build.mjs",
+    "start": "node build.mjs && electron .",
+    "test": "node --test test/engine.test.mjs",
+    "dist": "node build.mjs && electron-builder --win --x64"
+  },
+  "build": {
+    "appId": "app.nhandauday",
+    "files": [
+      "main.js",
+      "dist/**",
+      "assets/**",
+      "!node_modules/**"
+    ],
+    "directories": {
+      "output": "release"
+    },
+    "electronLanguages": [
+      "vi",
+      "en-US"
+    ],
+    "win": {
+      "target": [
+        "portable"
+      ],
+      "icon": "assets/icon.png"
+    },
+    "portable": {
+      "artifactName": "NhanDauDay-${version}.exe"
+    }
+  },
+  "devDependencies": {
+    "@fontsource-variable/hanken-grotesk": "^6.0.1",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2",
+    "pdfjs-dist": "^4.10.38"
+  }
+}

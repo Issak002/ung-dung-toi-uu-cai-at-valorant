@@ -1,0 +1,46 @@
+name: Nhãn đầu dây
+
+# Build và kiểm tra app trong thư mục nhan-dau-day. File exe nằm ở mục Artifacts của lần chạy.
+on:
+  push:
+    paths: ['nhan-dau-day/**', '.github/workflows/nhan-dau-day.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: nhan-dau-day
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm test
+      - run: npm run dist -- --publish never
+      - name: Mở thử file exe trên Windows
+        shell: bash
+        run: node test/smoke.mjs release/NhanDauDay-*.exe
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always()
+        with:
+          name: NhanDauDay-anh-kiem-tra
+          path: nhan-dau-day/shots/
+          if-no-files-found: ignore
+          retention-days: 14
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: NhanDauDay-exe
+          path: |
+            nhan-dau-day/release/NhanDauDay-*.exe
+            nhan-dau-day/dist/index.html
+          if-no-files-found: error
+          retention-days: 90

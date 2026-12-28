@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><title>Nhãn đầu dây</title>
+<meta name="claude:search" content="Công cụ đọc bản vẽ điện PDF và tạo nhãn đầu dây hai chiều cho từng dây. Người dùng mở bản vẽ, tìm thiết bị, chọn các dây nối vào chân của nó, thêm nhãn bằng tay nếu thiếu rồi xuất CSV cho Excel. Nền trắng, bản vẽ bên trái có dây tô vàng, danh sách nhãn bên phải. Tên khác: số đầu dây, đầu cốt, wire label, ferrule marker.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>/*FONT*//*CSS*/</style></head><body>
+<header>
+  <h1>Nhãn đầu dây</h1>
+  <label class="btn main" for="file">Mở bản vẽ</label><input id="file" type="file" accept=".pdf,application/pdf,image/*">
+  <span id="fname">Chưa mở bản vẽ nào</span>
+</header>
+<main>
+  <section id="view" aria-label="Bản vẽ">
+    <div id="empty">
+      <h2>Mở file PDF của bản vẽ</h2>
+      <p>PDF xuất thẳng từ phần mềm vẽ cho kết quả tốt nhất. Có thể kéo thả file vào đây. Bản vẽ chỉ được đọc trên máy của bạn.</p>
+      <div class="row"><label class="btn main" for="file">Chọn file</label><button id="sample">Dùng bản vẽ mẫu</button></div>
+    </div>
+    <div id="scroll" hidden><div id="sheet"><canvas id="cv"></canvas><svg id="ov" preserveAspectRatio="none"></svg></div></div>
+    <div id="tools" hidden>
+      <button id="prev" aria-label="Trang trước">‹</button><span id="pg"></span><button id="next" aria-label="Trang sau">›</button>
+      <button id="out" aria-label="Thu nhỏ">−</button><button id="fit">Vừa khung</button><button id="in" aria-label="Phóng to">+</button>
+    </div>
+    <p id="msg" role="status" hidden></p>
+  </section>
+  <aside>
+    <section id="dev">
+      <div class="search"><label for="q">Tìm thiết bị</label><input id="q" type="search" placeholder="Ví dụ: CTT1" autocomplete="off" autocapitalize="characters" spellcheck="false"></div>
+      <div id="res"></div>
+    </section>
+    <section id="lab">
+      <div class="head"><h2>Nhãn sẽ xuất <b id="n">0</b></h2><button id="undo" disabled>Hoàn tác</button><button id="clear" disabled>Xóa hết</button></div>
+      <form id="add"><label>Đầu 1<input id="ea" placeholder="CTT1:1" autocomplete="off" spellcheck="false"></label><label>Đầu 2<input id="eb" placeholder="XA1:1" autocomplete="off" spellcheck="false"></label><button>Thêm nhãn</button></form>
+      <div id="list"></div>
+      <div class="foot"><button id="save" class="main" disabled>Xuất CSV</button><button id="copy" disabled>Sao chép</button></div>
+    </section>
+  </aside>
+</main>
+<div id="toast" role="status"></div>
+<script>/*JS*/</script>
+</body></html>
