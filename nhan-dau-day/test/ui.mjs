@@ -18,6 +18,14 @@ for (const [name, opt] of Object.entries({ pc: { viewport: { width: 1366, height
   await p.fill('#q', 'CTT1'); await p.waitForTimeout(600);
   const [d] = await Promise.all([p.waitForEvent('download'), p.click('#save')]), out = fs.readFileSync(await d.path(), 'utf8'); assert.ok(out.startsWith('\ufeffCTT1:1/XA1:1\r\nXA1:1/CTT1:1\r\nCTT1:2/XA1:7\r\n')); assert.equal(out.trim().split('\r\n').length, 18); assert.match(d.suggestedFilename(), /^nhan-dau-day-\d{8}-\d{4}\.csv$/);
   assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); await p.screenshot({ path: `${dir}/${name}-2.png`, fullPage: name === 'phone' });
+  // nhiều trang: nhảy tới trang tiếp theo có thiết bị, và đến trang theo số
+  await p.setInputFiles('#file', { name: 'nhieu.pdf', mimeType: 'application/pdf', buffer: Buffer.from(samplePdf({ pages: 1 })) }); await p.waitForSelector('.devs button'); const pg = () => p.inputValue('#go'), at = (n) => p.waitForFunction((v) => document.getElementById('go').value === v && document.querySelector('.go[aria-current]')?.textContent === v, n);
+  await p.fill('#q', 'CTT1'); await at('1'); await p.getByText('Trang tiếp theo ›').click(); await at('3'); assert.equal(await p.locator('#ov polyline').count(), 8);
+  await p.waitForTimeout(300); await p.screenshot({ path: `${dir}/${name}-3.png` });
+  await p.focus('#q'); await p.keyboard.press('Enter'); await at('4'); assert.equal(await p.locator('#ov rect.me').count(), 1); await p.keyboard.press('Enter'); await at('1'); await p.keyboard.press('Shift+Enter'); await at('4');
+  await p.fill('#go', '2'); await p.keyboard.press('Enter'); await p.waitForTimeout(150); assert.equal(await pg(), '2'); await p.fill('#go', '99'); await p.keyboard.press('Enter'); assert.equal(await pg(), '2');
+  await p.getByText('Trang tiếp theo ›').click(); await at('3'); await p.locator('.wire button').first().click(); await at('1'); assert.equal(await p.textContent('#n'), '18');
+  assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await p.reload(); assert.equal(await p.textContent('#n'), '18'); // mở lại vẫn còn danh sách
   await p.setInputFiles('#file', { name: 'x.pdf', mimeType: 'application/pdf', buffer: Buffer.from('hong') }); await p.waitForFunction(() => /Không mở được/.test(document.getElementById('msg').textContent)); await c.close();
 }

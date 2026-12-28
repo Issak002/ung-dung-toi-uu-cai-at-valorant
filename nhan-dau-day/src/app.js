@@ -55,41 +55,58 @@ $('copy').onclick = async () => { try { await navigator.clipboard.writeText(labe
 const dev = () => devs.find((d) => d.name === cur);
 function choose(name, move = true) {
   cur = name; $('q').value = name || ''; drawDev(); $('res').scrollTop = 0; const d = dev();
-  if (d && !d.pages.has(page)) show(Math.min(...d.pages)).then(() => move && center()); else { overlay(); if (d && move) center(); }
+  if (d && !d.pages.has(page)) jump(nextPage(d, 1)); else { overlay(); if (d && move) center(); }
+}
+// Trang kế tiếp (hoặc trước đó) có thiết bị; hết thì vòng lại từ đầu.
+const sorted = (d) => [...d.pages].sort((a, b) => a - b);
+const nextPage = (d, way) => { const s = sorted(d); return way > 0 ? s.find((i) => i > page) ?? s[0] : s.findLast((i) => i < page) ?? s.at(-1); };
+const jump = (i) => show(i).then(() => { if (page === i) center(); });
+function step(way) {
+  const d = dev(); if (!d) return; const i = nextPage(d, way); if (i === page) { center(); toast(`${d.name} chỉ có ở trang ${page + 1}`); return; }
+  if (way > 0 ? i < page : i > page) toast(`Đã hết, quay lại trang ${i + 1}`); jump(i);
 }
 function drawDev() {
   const q = $('q').value.trim().toUpperCase().replace(/^-/, ''), box = $('res'), d = dev();
   if (!devs.length) { box.replaceChildren(el('p', { className: 'note', textContent: doc || img ? 'Trang này không có dữ liệu để dò. Hãy nhập nhãn bằng tay ở phần bên dưới.' : 'Mở bản vẽ để xem danh sách thiết bị.' })); return; }
   if (!d) {
     const m = devs.filter((x) => x.name.toUpperCase().includes(q)).sort((a, b) => b.name.toUpperCase().startsWith(q) - a.name.toUpperCase().startsWith(q) || natural(a.name, b.name));
-    box.replaceChildren(m.length ? el('div', { className: 'devs' }, ...m.slice(0, 300).map((x) => { const b = el('button', {}, x.name, el('small', { textContent: `${x.pins.size} chân` })); b.onclick = () => choose(x.name); return b; })) : el('p', { className: 'note', textContent: `Không thấy thiết bị nào có tên chứa "${q}".` })); return;
+    box.replaceChildren(m.length ? el('div', { className: 'devs' }, ...m.slice(0, 300).map((x) => { const b = el('button', {}, x.name, el('small', { textContent: x.pins.size ? `${x.pins.size} chân` : 'chỉ có tên' })); b.onclick = () => choose(x.name); return b; })) : el('p', { className: 'note', textContent: `Không thấy thiết bị nào có tên chứa "${q}".` })); return;
   }
   const all = d.links.length > 0 && d.links.every(has), multi = pages.length > 1;
   const head = el('div', { className: 'bar' }, el('h3', { textContent: d.name })), back = el('button', { textContent: 'Tất cả thiết bị' }); back.onclick = () => { choose(null); $('q').focus({ preventScroll: true }); };
   if (d.links.length) { const b = el('button', { textContent: all ? 'Bỏ chọn hết' : 'Chọn hết' }); b.onclick = () => pick(d.links, !all); head.append(b); } head.append(back);
+  const at = el('div', { className: 'at' });
+  if (multi) {
+    const s = sorted(d), go = (t, way) => { const b = el('button', { textContent: t }); b.onclick = () => step(way); return b; };
+    at.append(el('span', { className: 'note', textContent: s.length > 1 ? `Có ở ${s.length} trang` : `Chỉ có ở trang ${s[0] + 1}` }));
+    if (s.length > 1) at.append(go('‹ Trang trước', -1), go('Trang tiếp theo ›', 1), ...s.map((i) => { const b = el('button', { className: 'go', textContent: i + 1, ariaLabel: `Đến trang ${i + 1}` }); if (i === page) b.setAttribute('aria-current', 'page'); b.onclick = () => jump(i); return b; }));
+  }
   const rows = d.links.map((l) => {
     const c = el('input', { type: 'checkbox', checked: has(l) }), t = el('span', {}, el('b', { textContent: l.me }), el('i', { textContent: '↔' }), el('b', { textContent: l.to }));
     if (l.check) t.append(el('em', { textContent: l.key.includes('?') ? 'Thiếu tên, hãy sửa trong danh sách nhãn' : 'Chỗ rẽ không rõ hướng, cần xem lại bản vẽ' }));
     c.onchange = () => pick([l], c.checked);
-    return wireRow(l, el('label', { className: 'wire' }, c, t, el('span', { className: 'note', textContent: multi ? `tr. ${l.page + 1}` : '' })));
+    return wireRow(l, el('label', { className: 'wire' }, c, t, where(l, multi)));
   });
   const linked = new Set(d.links.flatMap((l) => [l.da === d.name ? l.a : '', l.db === d.name ? l.b : '']));
   const lost = [...d.pins].map((p) => `${d.name}:${p}`).filter((n) => !linked.has(n)).sort(natural).map((n) => {
     const o = d.open.find((x) => x.a === n), b = el('button', { textContent: 'Nhập tay' }); b.onclick = () => { $('ea').value = n; $('eb').value = ''; $('eb').focus(); };
     return wireRow(o, el('div', { className: 'wire' }, el('span'), el('span', {}, el('b', { textContent: n }), el('em', { textContent: o?.hint ? `Dây đi tới "${o.hint}", app không biết đầu kia` : 'Không tìm thấy đầu kia' })), b));
   });
-  box.replaceChildren(head, ...rows, ...lost);
+  const none = !rows.length && !lost.length ? [el('p', { className: 'note', textContent: 'Bản vẽ chỉ có tên thiết bị này, không thấy chân nào.' })] : [];
+  box.replaceChildren(head, ...(multi ? [at] : []), ...none, ...rows, ...lost);
 }
+function where(l, multi) { if (!multi) return el('span'); const b = el('button', { type: 'button', className: 'note', textContent: `tr. ${l.page + 1}`, ariaLabel: `Xem ở trang ${l.page + 1}` }); b.onclick = (e) => { e.preventDefault(); jump(l.page); }; return b; }
 function wireRow(l, e) { if (l) { e.onmouseenter = () => overlay(l); e.onmouseleave = () => overlay(); } return e; }
 $('q').oninput = () => { const v = $('q').value.trim().toUpperCase().replace(/^-/, ''); const d = devs.find((x) => x.name.toUpperCase() === v); if (d && !devs.some((x) => x !== d && x.name.toUpperCase().startsWith(v))) { if (cur !== d.name) { const s = $('q').value; choose(d.name); $('q').value = s; } } else { cur = null; drawDev(); overlay(); } };
-$('q').onkeydown = (e) => { if (e.key !== 'Enter') return; const v = $('q').value.trim().toUpperCase().replace(/^-/, ''), d = devs.find((x) => x.name.toUpperCase() === v); if (d) choose(d.name); else $('res').querySelector('.devs button')?.click(); };
+$('q').onkeydown = (e) => { if (e.key !== 'Enter') return; const v = $('q').value.trim().toUpperCase().replace(/^-/, ''), d = devs.find((x) => x.name.toUpperCase() === v); if (d && d.name === cur) step(e.shiftKey ? -1 : 1); else if (d) choose(d.name); else $('res').querySelector('.devs button')?.click(); };
 
 // ----- bản vẽ
+const here = (p) => p.links.filter((l) => l.da === cur || l.db === cur);
 function overlay(hot) {
   const ov = $('ov'), p = pages[page]; ov.setAttribute('viewBox', `0 0 ${size[0]} ${size[1]}`); ov.replaceChildren(); if (!p) return;
   const S = (n, a) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); ov.append(e); return e; }, d = dev();
   const line = (l, c) => S('polyline', { points: l.pts.map((q) => q.join()).join(' '), 'stroke-width': p.u * 1.7, class: c });
-  if (d) for (const l of d.links) if (l.page === page) line(l, has(l) ? 'on' : '');
+  if (d) for (const l of here(p)) line(l, has(l) ? 'on' : '');
   if (hot && hot.page === page) line(hot, 'hot');
   for (const t of p.tags) { const e = S('rect', { x: t.x0 - p.u, y: t.y0 - p.u, width: t.x1 - t.x0 + 2 * p.u, height: t.y1 - t.y0 + 2 * p.u, class: t.dev === cur ? 'me' : '' }); if (devs.some((x) => x.name === t.dev)) e.onclick = () => choose(t.dev, false); }
   for (const t of p.pins) if (!t.earth) S('circle', { cx: t.x, cy: t.y, r: Math.max(t.r, p.u * 1.4), class: t.dev === cur ? 'me' : '' }).onclick = () => choose(t.dev, false);
@@ -109,15 +126,18 @@ let pt; function zoom(f, x = box.clientWidth / 2, y = box.clientHeight / 2) {
 }
 const fit = () => { scale = Math.min(box.clientWidth / size[0], box.clientHeight / size[1]) * 0.98 || 1; lay(); paint(); };
 function center() { // đưa cả thiết bị và các đầu nối của nó vào khung nhìn
-  const d = dev(), p = pages[page]; if (!d || !p) return; const P = [...p.pins.filter((t) => t.dev === cur).map((t) => [t.x, t.y]), ...d.links.filter((l) => l.page === page).flatMap((l) => l.pts)]; if (!P.length) return;
+  const d = dev(), p = pages[page]; if (!d || !p) return; const P = [...p.pins.filter((t) => t.dev === cur).map((t) => [t.x, t.y]), ...here(p).flatMap((l) => l.pts), ...p.tags.filter((t) => t.dev === cur).flatMap((t) => [[t.x0, t.y0], [t.x1, t.y1]])]; if (!P.length) return;
   const X = P.map((q) => q[0]), Y = P.map((q) => q[1]), x0 = Math.min(...X), x1 = Math.max(...X), y0 = Math.min(...Y), y1 = Math.max(...Y), m = p.u * 14;
   scale = Math.min(4, Math.max(0.2, Math.min(box.clientWidth / (x1 - x0 + 2 * m), box.clientHeight / (y1 - y0 + 2 * m)))); lay();
   const r = $('sheet').getBoundingClientRect(), b = box.getBoundingClientRect(); box.scrollLeft += r.left + (x0 + x1) / 2 * scale - b.left - box.clientWidth / 2; box.scrollTop += r.top + (y0 + y1) / 2 * scale - b.top - box.clientHeight / 2; paint();
 }
 async function show(i) {
-  page = i; $('pg').textContent = `${i + 1}/${img ? 1 : doc.numPages}`; $('prev').disabled = i === 0; $('next').disabled = img ? true : i >= doc.numPages - 1;
-  if (!img) { const v = (await doc.getPage(i + 1)).getViewport({ scale: 1 }); size = [v.width, v.height]; } fit(); overlay();
+  page = i; $('go').value = i + 1; $('total').textContent = `/ ${img ? 1 : doc.numPages}`; $('go').disabled = !!img; $('prev').disabled = i === 0; $('next').disabled = img ? true : i >= doc.numPages - 1;
+  if (!img) { const v = (await doc.getPage(i + 1)).getViewport({ scale: 1 }); if (page !== i) return; size = [v.width, v.height]; } fit(); overlay(); if (cur) drawDev();
 }
+$('go').onfocus = () => $('go').select();
+$('go').onkeydown = (e) => { if (e.key === 'Enter') $('go').blur(); };
+$('go').onchange = () => { const n = parseInt($('go').value, 10), max = doc?.numPages || 1; if (n >= 1 && n <= max) { if (n - 1 !== page) show(n - 1); else $('go').value = n; } else { toast(`Bản vẽ có ${max} trang`); $('go').value = page + 1; } };
 $('prev').onclick = () => show(page - 1); $('next').onclick = () => show(page + 1); $('in').onclick = () => zoom(1.35); $('out').onclick = () => zoom(1 / 1.35); $('fit').onclick = fit;
 box.addEventListener('wheel', (e) => { if (!e.ctrlKey && !e.metaKey) return; e.preventDefault(); const b = box.getBoundingClientRect(); zoom(Math.exp(-e.deltaY / 300), e.clientX - b.left, e.clientY - b.top); }, { passive: false });
 let pan = null; box.onpointerdown = (e) => { if (e.pointerType === 'mouse' && e.button === 0) pan = [e.clientX, e.clientY, box.scrollLeft, box.scrollTop]; };

@@ -70,7 +70,11 @@ export function samplePdf(o = {}) {
   for (let k = 0; k < 4; k++) out.push(`${X(1800 + k * 20)} ${Y(1215)} m ${X(1800 + k * 20)} ${Y(1230)} ${X(1820 + k * 20)} ${Y(1230)} ${X(1820 + k * 20)} ${Y(1215)} c S`);
   text(1835, 1250, 'IN');
 
-  const body = out.join('\n'), objs = ['<</Type/Catalog/Pages 2 0 R>>', '<</Type/Pages/Kids[3 0 R]/Count 1>>', `<</Type/Page/Parent 2 0 R/MediaBox[0 0 ${W} ${H}]${o.rotate ? `/Rotate ${o.rotate}` : ''}/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>`, `<</Length ${body.length}>>\nstream\n${body}\nendstream`, '<</Type/Font/Subtype/Type1/BaseFont/Helvetica/Encoding/WinAnsiEncoding>>'];
+  const body = out.join('\n'), small = 'BT /F1 9 Tf 100 700 Td (-CTT1) Tj ET', objs = ['<</Type/Catalog/Pages 2 0 R>>', '<</Type/Pages/Kids[3 0 R]/Count 1>>', `<</Type/Page/Parent 2 0 R/MediaBox[0 0 ${W} ${H}]${o.rotate ? `/Rotate ${o.rotate}` : ''}/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>`, `<</Length ${body.length}>>\nstream\n${body}\nendstream`, '<</Type/Font/Subtype/Type1/BaseFont/Helvetica/Encoding/WinAnsiEncoding>>'];
+  if (o.pages) { // thử nhiều trang: 1 và 3 là bản vẽ, 2 trống, 4 chỉ có tên -CTT1
+    objs[1] = '<</Type/Pages/Kids[3 0 R 6 0 R 7 0 R 8 0 R]/Count 4>>';
+    objs.push(objs[2].replace('/Contents 4 0 R', ''), objs[2], objs[2].replace('4 0 R', '9 0 R'), `<</Length ${small.length}>>\nstream\n${small}\nendstream`);
+  }
   let pdf = '%PDF-1.4\n'; const off = objs.map((s, i) => { const p = pdf.length; pdf += `${i + 1} 0 obj\n${s}\nendobj\n`; return p; }), x = pdf.length;
   pdf += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n${off.map((n) => String(n).padStart(10, '0') + ' 00000 n \n').join('')}trailer\n<</Size ${objs.length + 1}/Root 1 0 R>>\nstartxref\n${x}\n%%EOF`;
   return new TextEncoder().encode(pdf);

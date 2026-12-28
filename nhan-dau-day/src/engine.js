@@ -236,10 +236,12 @@ export function merge(pages) {
   const wires = new Map();
   pages.forEach((p, i) => {
     if (!p) return;
+    for (const t of p.tags) get(t.dev).pages.add(i); // trang chỉ có tên (bảng kê, bố trí tủ) cũng tính
     for (const q of p.pins) if (!q.earth) { const d = get(q.dev); d.pins.add(q.pin); d.pages.add(i); }
     for (const l of p.links) {
-      const key = [l.a, l.b].sort().join('|'); if (l.a === l.b || (wires.has(key) && !key.includes('?'))) continue;
-      const o = { ...l, key: key.includes('?') ? `${key}|${i}|${l.ta}|${l.tb}` : key, page: i }; wires.set(o.key, o);
+      const name = [l.a, l.b].sort().join('|'); l.key = name.includes('?') ? `${name}|${i}|${l.ta}|${l.tb}` : name;
+      if (l.a === l.b || wires.has(l.key)) continue;
+      const o = { ...l, page: i }; wires.set(o.key, o);
       if (l.da !== '?' && dev.has(l.da)) get(l.da).links.push(o); if (l.db !== l.da && dev.has(l.db)) get(l.db).links.push(o);
     }
     for (const o of p.open) if (dev.has(o.da)) get(o.da).open.push({ ...o, page: i, key: `${o.a}|open|${i}|${o.hint}` });

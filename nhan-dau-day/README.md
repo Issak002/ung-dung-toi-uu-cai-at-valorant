@@ -15,6 +15,11 @@
 | `src/app.js` | Giao diện |
 | `src/sample.js` | Bản vẽ mẫu, cũng dùng để kiểm thử |
 
+## Chuyển trang
+
+- Gõ số trang ở góc dưới bản vẽ rồi Enter. Số này tính theo thứ tự trang trong file PDF.
+- Khi đã chọn thiết bị: bấm "Trang tiếp theo", hoặc Enter trong ô tìm kiếm (Shift+Enter để quay lại). Hết thì vòng về trang đầu.
+
 ## Cách app hiểu bản vẽ
 
 - Dây chạm vào thân dây khác là có nối; hai dây chỉ cắt ngang nhau thì không.

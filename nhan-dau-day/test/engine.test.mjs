@@ -22,6 +22,10 @@ test('CTT1 đúng như bảng đã chốt', async () => {
   const d = (await run()).find((x) => x.name === 'CTT1');
   assert.deepEqual(d.links.map((l) => pair({ a: l.me, b: l.to })[0]), ['CTT1:1/XA1:1', 'CTT1:2/XA1:7', 'CTT1:3/XA1:2', 'CTT1:4/XA1:9', 'CTT1:5/XA1:3', 'CTT1:6/XA1:11', 'CTT1:7/XA1:4', 'CTT1:8/XA1:15']);
 });
+test('Nhiều trang: biết thiết bị có ở trang nào, dây trùng chỉ tính một lần', async () => {
+  const doc = await pdfjs.getDocument({ data: samplePdf({ pages: 1 }), verbosity: 0 }).promise, out = []; for (let i = 1; i <= doc.numPages; i++) out.push(analyze(await readPage(await doc.getPage(i), pdfjs.OPS)));
+  const dev = merge(out), get = (n) => dev.find((d) => d.name === n); assert.deepEqual([...get('CTT1').pages], [0, 2, 3]); assert.deepEqual([...get('XA1').pages], [0, 2]); assert.equal(get('CTT1').links.length, 8);
+});
 test('CSV một cột, hai chiều, thêm tay được', () => {
   assert.equal(csv([{ a: 'CTT1:1', b: 'XA1:1' }, { a: '-X1:3', b: '' }, { a: 'a"b', b: 'c;d' }, { a: '', b: '' }]), '\ufeffCTT1:1/XA1:1\r\nXA1:1/CTT1:1\r\nX1:3\r\n"a""b/c;d"\r\n"c;d/a""b"\r\n');
 });

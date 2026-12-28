@@ -1,6 +1,6 @@
 {
   "name": "nhan-dau-day",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Tim cac chan noi nhau tren ban ve dien va xuat nhan dau day ra CSV",
   "productName": "NhanDauDay",
   "main": "main.js",
