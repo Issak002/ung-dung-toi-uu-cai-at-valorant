@@ -61,7 +61,7 @@ function drawPanels() {
 }
 const firstPage = (p) => { const s = mine().flatMap((d) => [...d.pages]); return s.length ? Math.min(...s) : info.findIndex((m) => m?.panel === p); };
 function toPanel(p) { // giữ nguyên thiết bị đang xem nếu tủ kia cũng có
-  panel = p; $('panel').value = p; if (dev()) jump(sorted(dev())[0]); else { cur = null; $('q').value = ''; const i = firstPage(p); if (i >= 0) show(i); drawDev(); }
+  panel = p; $('panel').value = p; unfilter(); if (dev()) jump(sorted(dev())[0]); else { cur = null; $('q').value = ''; const i = firstPage(p); if (i >= 0) show(i); drawDev(); }
 }
 $('panel').onchange = () => toPanel($('panel').value);
 function choose(name, move = true) {
@@ -69,33 +69,45 @@ function choose(name, move = true) {
   if (d && !d.pages.has(page)) jump(nextPage(d, 1)); else { overlay(); if (d && move) center(); }
 }
 // Trang kế tiếp (hoặc trước đó) có thiết bị; hết thì vòng lại từ đầu.
-const sorted = (d) => [...d.pages].sort((a, b) => a - b);
+const sorted = (d) => { const s = [...d.pages].sort((a, b) => a - b), f = only ? s.filter((i) => only.has(i)) : []; return f.length ? f : s; }; // đang lọc thì chỉ đi trong các trang đã lọc
 const nextPage = (d, way) => { const s = sorted(d); return way > 0 ? s.find((i) => i > page) ?? s[0] : s.findLast((i) => i < page) ?? s.at(-1); };
 const jump = (i) => show(i).then(() => { if (page === i) center(); });
 function step(way) {
   const d = dev(); if (!d) return; const i = nextPage(d, way); if (i === page) { center(); toast(`${d.name} chỉ có ở trang ${page + 1}`); return; }
   if (way > 0 ? i < page : i > page) toast(`Đã hết, quay lại trang ${i + 1}`); jump(i);
 }
-const elsewhere = (q) => { const m = q ? devs.filter((x) => x.panel !== panel && x.name.toUpperCase().includes(q)).sort((a, b) => (b.name.toUpperCase() === q) - (a.name.toUpperCase() === q) || natural(a.panel, b.panel) || natural(a.name, b.name)) : []; if (!m.length) return []; return [el('p', { className: 'note', textContent: 'Có ở tủ khác:' }), el('div', { className: 'devs' }, ...m.slice(0, 40).map((x) => { const b = el('button', {}, x.name, el('small', { textContent: `Tủ ${x.panel}` })); b.onclick = () => { panel = x.panel; $('panel').value = panel; choose(x.name); }; return b; }))]; };
+// ----- lọc theo trang và sắp xếp
+let only = null; const SORT = 'nhan-dau-day-sort'; // only: các trang đang lọc (tính từ 0), null là không lọc
+const pagesIn = (v) => { const s = new Set(); for (const m of v.matchAll(/(\d+)(?:\s*[-–]\s*(\d+))?/g)) for (let i = +m[1], z = Math.min(+(m[2] || i), pages.length); i <= z; i++) if (i > 0) s.add(i - 1); return /\d/.test(v) ? s : null; };
+const byPage = () => $('sort').value === 'page', at1 = (l) => Math.min(...l.filter((i) => !only || only.has(i))), shown = (l) => !only || l.some((i) => only.has(i));
+const linkPages = (l) => l.parts.map((q) => q.page), pinPages = (n) => pages.flatMap((p, i) => p && (info[i]?.panel || '') === panel && p.pins.some((t) => t.name === n) ? [i] : []);
+const order = (list, on) => byPage() ? list.map((x, i) => [x, at1(on(x)), i]).sort((a, b) => a[1] - b[1] || a[2] - b[2]).map((x) => x[0]) : list;
+const unfilter = () => { only = null; $('only').value = ''; };
+const freeBtn = () => { const b = el('button', { textContent: 'Bỏ lọc' }); b.onclick = () => { unfilter(); drawDev(); }; return b; };
+let wait = 0; $('only').oninput = () => { only = pagesIn($('only').value); drawDev(); clearTimeout(wait); if (only?.size) wait = setTimeout(() => { if (only?.size && !only.has(page)) { const d = dev(), i = [...only].find((x) => d?.pages.has(x)) ?? [...only][0]; if (i < pages.length) d?.pages.has(i) ? jump(i) : show(i); } }, 500); };
+try { if (localStorage.getItem(SORT) === 'page') $('sort').value = 'page'; } catch { /* không lưu được thì dùng mặc định */ }
+$('sort').onchange = () => { try { localStorage.setItem(SORT, $('sort').value); } catch { /* như trên */ } drawDev(); };
+const elsewhere = (q) => { const m = q ? devs.filter((x) => x.panel !== panel && x.name.toUpperCase().includes(q)).sort((a, b) => (b.name.toUpperCase() === q) - (a.name.toUpperCase() === q) || natural(a.panel, b.panel) || natural(a.name, b.name)) : []; if (!m.length) return []; return [el('p', { className: 'note', textContent: 'Có ở tủ khác:' }), el('div', { className: 'devs' }, ...m.slice(0, 40).map((x) => { const b = el('button', {}, x.name, el('small', { textContent: `Tủ ${x.panel}` })); b.onclick = () => { panel = x.panel; $('panel').value = panel; unfilter(); choose(x.name); }; return b; }))]; };
 function drawDev() {
   const q = $('q').value.trim().toUpperCase().replace(/^-/, ''), box = $('res'), d = dev();
   if (!mine().length && !(devs.length && q)) { box.replaceChildren(el('p', { className: 'note', textContent: doc || img ? 'Trang này không có dữ liệu để dò. Hãy nhập nhãn bằng tay ở phần bên dưới.' : 'Mở bản vẽ để xem danh sách thiết bị.' })); return; }
   if (!d) {
-    const m = mine().filter((x) => x.name.toUpperCase().includes(q)).sort((a, b) => b.name.toUpperCase().startsWith(q) - a.name.toUpperCase().startsWith(q) || natural(a.name, b.name));
-    box.replaceChildren(...(m.length ? [el('div', { className: 'devs' }, ...m.slice(0, 300).map((x) => { const b = el('button', {}, x.name, el('small', { textContent: x.pins.size ? `${x.pins.size} chân` : 'chỉ có tên' })); b.onclick = () => choose(x.name); return b; }))] : [el('p', { className: 'note', textContent: `Không thấy thiết bị nào có tên chứa "${q}"${panels().length > 1 ? ' trong tủ này' : ''}.` }), ...elsewhere(q)])); return;
+    const m = order(mine().filter((x) => x.name.toUpperCase().includes(q) && shown([...x.pages])).sort((a, b) => b.name.toUpperCase().startsWith(q) - a.name.toUpperCase().startsWith(q) || natural(a.name, b.name)), (x) => [...x.pages]);
+    box.replaceChildren(...(m.length ? [el('div', { className: 'devs' }, ...m.slice(0, 300).map((x) => { const b = el('button', {}, x.name, el('small', { textContent: x.pins.size ? `${x.pins.size} chân` : 'chỉ có tên' })); b.onclick = () => choose(x.name); return b; }))] : [el('p', { className: 'note', textContent: only ? `Trang ${$('only').value.trim()} không có thiết bị nào${q ? ` tên chứa "${q}"` : ''}.` : `Không thấy thiết bị nào có tên chứa "${q}"${panels().length > 1 ? ' trong tủ này' : ''}.` }), ...(only ? [freeBtn()] : []), ...elsewhere(q)])); return;
   }
-  const all = d.links.length > 0 && d.links.every(has), multi = pages.length > 1;
+  let nav = []; const links = order(d.links.filter((l) => shown(linkPages(l))), linkPages), all = links.length > 0 && links.every(has), multi = pages.length > 1;
   const head = el('div', { className: 'bar' }, el('h3', { textContent: d.name })), back = el('button', { textContent: 'Tất cả thiết bị' }); back.onclick = () => { choose(null); $('q').focus({ preventScroll: true }); };
-  if (d.links.length) { const b = el('button', { textContent: all ? 'Bỏ chọn hết' : 'Chọn hết' }); b.onclick = () => pick(d.links, !all); head.append(b); } head.append(back);
+  if (links.length) { const b = el('button', { textContent: all ? 'Bỏ chọn hết' : 'Chọn hết' }); b.onclick = () => pick(links, !all); head.append(b); } head.append(back);
   const at = el('div', { className: 'at' });
   if (multi) {
     const s = sorted(d), go = (t, way) => { const b = el('button', { textContent: t }); b.onclick = () => step(way); return b; };
-    at.append(el('span', { className: 'note', textContent: s.length > 1 ? `Có ở ${s.length} trang` : `Chỉ có ở trang ${s[0] + 1}` }));
-    if (s.length > 1) at.append(go('‹ Trang trước', -1), go('Trang tiếp theo ›', 1), ...s.map((i) => { const b = el('button', { className: 'go', textContent: i + 1, ariaLabel: `Đến trang ${i + 1}` }); if (i === page) b.setAttribute('aria-current', 'page'); b.onclick = () => jump(i); return b; }));
+    if (s.length < 2) { if (!only) at.append(el('span', { className: 'note', textContent: `Chỉ có ở trang ${s[0] + 1}` })); } else at.append(go('‹ Trang trước', -1), go('Trang tiếp theo ›', 1)); if (s.length > 1) nav = [el('div', { className: 'chips', ariaLabel: `Có ở ${s.length} trang` }, ...s.map((i) => { const b = el('button', { className: 'go', textContent: i + 1, ariaLabel: `Đến trang ${i + 1}` }); if (i === page) b.setAttribute('aria-current', 'page'); b.onclick = () => jump(i); return b; }))];
   }
+  if (only) at.prepend(el('span', { className: 'note', textContent: `Đang lọc trang ${$('only').value.trim()}: ${links.length}/${d.links.length} dây` }), freeBtn());
   const same = devs.filter((x) => x.name === d.name && x.panel !== d.panel);
-  if (same.length) { const b = el('button', { textContent: `Tủ tiếp theo có ${d.name} ›` }); b.onclick = () => toPanel((same.find((x) => natural(x.panel, d.panel) > 0) || same[0]).panel); at.append(b); }
-  const rows = d.links.map((l) => {
+  if (same.length) { const b = el('button', { textContent: 'Tủ tiếp theo ›', title: `Tủ tiếp theo có ${d.name}` }); b.onclick = () => toPanel((same.find((x) => natural(x.panel, d.panel) > 0) || same[0]).panel); at.append(b); }
+  at.append(...nav);
+  const rows = links.map((l) => {
     const c = el('input', { type: 'checkbox', checked: has(l) }), t = el('span', {}, el('b', { textContent: l.me }), el('i', { textContent: '↔' }), el('b', { textContent: l.to }));
     const note = l.key.includes('?') ? 'Thiếu tên hoặc số chân, hãy sửa trong danh sách nhãn' : l.off ? 'Bảng Terminal diagram không ghi dây này, cần xem lại' : l.check ? 'Chỗ rẽ không rõ hướng, cần xem lại bản vẽ' : '';
     if (note) t.append(el('em', { textContent: note })); else if (l.table) t.append(el('em', { className: 'fine', textContent: 'Lấy từ bảng Terminal diagram' })); else if (l.ok) t.append(el('em', { className: 'fine', textContent: 'Khớp bảng Terminal diagram' }));
@@ -103,11 +115,11 @@ function drawDev() {
     return wireRow(l, el('label', { className: 'wire' }, c, t, where(l, multi)));
   });
   const linked = new Set(d.links.flatMap((l) => [l.da === d.name ? l.a : '', l.db === d.name ? l.b : '']));
-  const lost = [...d.pins].map((p) => `${d.name}:${p}`).filter((n) => !linked.has(n)).sort(natural).map((n) => {
+  const miss = [...d.pins].map((p) => `${d.name}:${p}`).filter((n) => !linked.has(n) && (!only || shown(pinPages(n)))).sort(natural); const lost = (byPage() ? order(miss, pinPages) : miss).map((n) => {
     const o = d.open.find((x) => x.a === n), b = el('button', { textContent: 'Nhập tay' }); b.onclick = () => { $('ea').value = n; $('eb').value = ''; $('eb').focus(); };
     return wireRow(o, el('div', { className: 'wire' }, el('span'), el('span', {}, el('b', { textContent: n }), el('em', { textContent: o?.hint ? `Dây đi tới "${o.hint}", app không biết đầu kia` : 'Không tìm thấy đầu kia' })), b));
   });
-  const none = !rows.length && !lost.length ? [el('p', { className: 'note', textContent: 'Bản vẽ chỉ có tên thiết bị này, không thấy chân nào.' })] : [];
+  const none = only && !rows.length && !lost.length ? [el('p', { className: 'note', textContent: `${d.name} không có dây nào ở trang đang lọc.` })] : !rows.length && !lost.length ? [el('p', { className: 'note', textContent: 'Bản vẽ chỉ có tên thiết bị này, không thấy chân nào.' })] : [];
   box.replaceChildren(head, ...(at.childNodes.length ? [at] : []), ...none, ...rows, ...lost);
 }
 function where(l, multi) { if (!multi) return el('span'); const b = el('button', { type: 'button', className: 'note', textContent: `tr. ${[...new Set(l.parts.map((q) => q.page + 1))].slice(0, 3).join(', ')}`, ariaLabel: `Xem ở trang ${l.page + 1}` }); b.onclick = (e) => { e.preventDefault(); const s = [...new Set(l.parts.map((q) => q.page))]; jump(s[(s.indexOf(page) + 1) % s.length]); }; return b; }
@@ -127,6 +139,9 @@ function overlay(hot) {
   for (const t of p.pins) if (!t.earth) S('circle', { cx: t.x, cy: t.y, r: Math.max(t.r, p.u * 1.4), class: t.dev === cur ? 'me' : '' }).onclick = () => choose(t.dev, false);
 }
 const box = $('scroll');
+// Đang gõ thì thôi ghim bản vẽ (điện thoại). Trả lại chậm một nhịp để cú bấm đầu tiên không rơi vào bản vẽ.
+let typing = 0; const main = document.querySelector('main'), field = (e) => e.target.matches('input:not([type=checkbox])');
+addEventListener('focusin', (e) => { if (field(e)) { clearTimeout(typing); main.classList.add('typing'); } }); addEventListener('focusout', (e) => { if (field(e)) { clearTimeout(typing); typing = setTimeout(() => main.classList.remove('typing'), 400); } });
 const lay = () => { const s = $('sheet').style; s.width = size[0] * scale + 'px'; s.height = size[1] * scale + 'px'; };
 async function paint() {
   if (img || !doc) return; const id = ++job; drawing?.cancel(); const pg = await doc.getPage(page + 1); if (id !== job) return;
@@ -149,7 +164,7 @@ function center() { // đưa cả thiết bị và các đầu nối của nó v
 async function show(i) {
   page = i; $('go').value = i + 1; $('total').textContent = `/ ${img ? 1 : doc.numPages}`; $('go').disabled = !!img; $('prev').disabled = i === 0; $('next').disabled = img ? true : i >= doc.numPages - 1;
   const m = info[i]; $('fname').textContent = m ? `${m.panel}/${m.name} ${m.title || ''}` : title; $('fname').title = title;
-  if (m && m.panel !== panel && devs.some((d) => d.panel === m.panel)) { panel = m.panel; $('panel').value = panel; if (cur && !dev()) { cur = null; $('q').value = ''; } drawDev(); }
+  if (m && m.panel !== panel && devs.some((d) => d.panel === m.panel)) { panel = m.panel; $('panel').value = panel; if (only && !only.has(i)) unfilter(); if (cur && !dev()) { cur = null; $('q').value = ''; } drawDev(); }
   if (!img) { const v = (await doc.getPage(i + 1)).getViewport({ scale: 1 }); if (page !== i) return; size = [v.width, v.height]; } fit(); overlay(); if (cur) drawDev();
 }
 $('go').onfocus = () => $('go').select();
@@ -165,7 +180,7 @@ box.addEventListener('touchend', () => { pinch = 0; });
 
 let load = 0, title = '';
 async function open(name, data, isImage) {
-  const id = ++load; job++; drawing?.cancel(); if (doc) doc.loadingTask.destroy(); doc = img = null; pages = []; devs = []; info = []; panel = ''; cur = null; title = name; $('q').value = ''; $('fname').textContent = name; drawPanels(); say('Đang mở bản vẽ...');
+  const id = ++load; job++; drawing?.cancel(); if (doc) doc.loadingTask.destroy(); doc = img = null; pages = []; devs = []; info = []; panel = ''; cur = null; title = name; $('q').value = ''; $('fname').textContent = name; unfilter(); $('view2').hidden = true; drawPanels(); say('Đang mở bản vẽ...');
   try {
     if (isImage) {
       const b = await createImageBitmap(data); if (id !== load) return; img = b; const c = $('cv'), k = Math.min(1, Math.sqrt(16e6 / (b.width * b.height))); c.width = b.width * k; c.height = b.height * k; c.getContext('2d').drawImage(b, 0, 0, c.width, c.height); size = [b.width, b.height];
@@ -182,9 +197,9 @@ async function open(name, data, isImage) {
       if (!strips[i]) out[i] = analyze(await readPage(pg, pdfjs.OPS, texts)); if (i !== page) pg.cleanup();
     } catch (e) { console.error(e); out[i] = null; bad++; } if (id !== load) return;
   }
-  info = meta; pages = out; devs = merge(pages, info, strips); const wires = (p) => devs.reduce((n, d) => n + (d.panel === p ? d.links.length : 0), 0), all = panels(), most = Math.max(0, ...all.map(wires)); // bỏ qua phần GENERAL chỉ có sơ đồ một sợi
+  out.length = doc.numPages; info = meta; pages = out; devs = merge(pages, info, strips); const wires = (p) => devs.reduce((n, d) => n + (d.panel === p ? d.links.length : 0), 0), all = panels(), most = Math.max(0, ...all.map(wires)); // bỏ qua phần GENERAL chỉ có sơ đồ một sợi
   panel = [info[page]?.panel, ...all].find((p) => all.includes(p) && wires(p) >= most / 5) ?? '';
-  drawPanels(); drawDev(); if (info[page]?.panel !== panel && firstPage(panel) >= 0) show(firstPage(panel)); else overlay();
+  $('view2').hidden = pages.length < 2 || !devs.length; drawPanels(); drawDev(); if (info[page]?.panel !== panel && firstPage(panel) >= 0) show(firstPage(panel)); else overlay();
   say(!devs.length ? 'Không đọc được tên thiết bị trong PDF này. Có thể đây là bản scan. Hãy nhập nhãn bằng tay.' : bad ? `Có ${bad} trang không đọc được.` : '');
 }
 const take = async (f) => { if (!f) return; const im = f.type.startsWith('image/'); open(f.name, im ? f : new Uint8Array(await f.arrayBuffer()), im); };

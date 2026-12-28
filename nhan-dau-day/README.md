@@ -22,6 +22,12 @@
 - Gõ số trang ở góc dưới bản vẽ rồi Enter. Số này tính theo thứ tự trang trong file PDF.
 - Khi đã chọn thiết bị: bấm "Trang tiếp theo", hoặc Enter trong ô tìm kiếm (Shift+Enter để quay lại). Hết thì vòng về trang đầu.
 
+## Lọc và sắp xếp
+
+- Ô "Lọc trang": gõ `20` thì chỉ hiện thiết bị và dây ở trang 20. Gõ được nhiều trang, ví dụ `12, 17-19`. Số trang là thứ tự trong file PDF, giống ô số trang dưới bản vẽ.
+- Ô "Sắp xếp": theo số chân hoặc theo số trang từ nhỏ tới lớn.
+- "Chọn hết" chỉ chọn những dây đang hiện, và nhãn vào CSV theo đúng thứ tự đó.
+
 ## Nhiều tủ trong một file
 
 Tủ khác nhau thường dùng lại cùng tên thiết bị, nên app tách theo tủ (lấy từ mục lục của file PDF, hoặc ô LOCATION ở khung tên). Chọn tủ ở ô "Tủ", hoặc bấm "Tủ tiếp theo có ..." để xem thiết bị cùng tên ở tủ kế.
