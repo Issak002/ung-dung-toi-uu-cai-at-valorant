@@ -3,6 +3,7 @@ import path from 'node:path';
 const dir = import.meta.dirname;
 app.commandLine.appendSwitch('disable-component-update');
 app.commandLine.appendSwitch('disable-background-networking');
+app.commandLine.appendSwitch('no-proxy-server'); // không đi vòng qua proxy của máy
 app.commandLine.appendSwitch('host-resolver-rules', 'MAP * ~NOTFOUND, EXCLUDE 127.0.0.1'); // không cần mạng
 app.setName('NhanDauDay');
 if (!app.requestSingleInstanceLock()) app.quit();
