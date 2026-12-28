@@ -26,6 +26,13 @@ for (const [name, opt] of Object.entries({ pc: { viewport: { width: 1366, height
   await p.fill('#go', '2'); await p.keyboard.press('Enter'); await p.waitForTimeout(150); assert.equal(await pg(), '2'); await p.fill('#go', '99'); await p.keyboard.press('Enter'); assert.equal(await pg(), '2');
   await p.getByText('Trang tiếp theo ›').click(); await at('3'); await p.locator('.wire button').first().click(); await at('1'); assert.equal(await p.textContent('#n'), '18');
   assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  // nhiều tủ dùng chung tên thiết bị: đổi tủ, sang tủ kế tiếp có thiết bị, nhãn không lẫn giữa hai tủ
+  await p.setInputFiles('#file', { name: 'tu.pdf', mimeType: 'application/pdf', buffer: Buffer.from(samplePdf({ pages: 1, panels: 1 })) }); await p.waitForSelector('#panel option:nth-child(2)', { state: 'attached' });
+  const tu = (v, n) => p.waitForFunction(([a, b]) => document.getElementById('panel').value === a && document.getElementById('go').value === b, [v, n]);
+  await p.fill('#q', 'CTT1'); await tu('TU A', '1'); assert.equal(await p.locator('label.wire').count(), 8); await p.getByText('Tủ tiếp theo có CTT1 ›').click(); await tu('TU B', '3'); assert.equal(await p.locator('label.wire input:checked').count(), 0);
+  await p.locator('label.wire input').first().check(); assert.equal(await p.textContent('#n'), '20'); await p.click('#undo'); assert.equal(await p.textContent('#n'), '18');
+  await p.selectOption('#panel', 'TU A'); await tu('TU A', '1'); await p.fill('#go', '3'); await p.keyboard.press('Enter'); await tu('TU B', '3'); assert.equal(await p.inputValue('#q'), 'CTT1');
+  assert.ok(await p.locator('#go').evaluate((e) => parseFloat(getComputedStyle(e).fontSize) >= 14)); assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); await p.waitForTimeout(300); await p.screenshot({ path: `${dir}/${name}-4.png` });
   await p.reload(); assert.equal(await p.textContent('#n'), '18'); // mở lại vẫn còn danh sách
   await p.setInputFiles('#file', { name: 'x.pdf', mimeType: 'application/pdf', buffer: Buffer.from('hong') }); await p.waitForFunction(() => /Không mở được/.test(document.getElementById('msg').textContent)); await c.close();
 }

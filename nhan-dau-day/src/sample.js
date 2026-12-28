@@ -74,6 +74,10 @@ export function samplePdf(o = {}) {
   if (o.pages) { // thử nhiều trang: 1 và 3 là bản vẽ, 2 trống, 4 chỉ có tên -CTT1
     objs[1] = '<</Type/Pages/Kids[3 0 R 6 0 R 7 0 R 8 0 R]/Count 4>>';
     objs.push(objs[2].replace('/Contents 4 0 R', ''), objs[2], objs[2].replace('4 0 R', '9 0 R'), `<</Length ${small.length}>>\nstream\n${small}\nendstream`);
+    if (o.panels) for (const [k, n, t] of [[2, 10, 'TU A'], [6, 11, 'TU B']]) { // trang 1 thuộc tủ A, trang 3 thuộc tủ B, ghi ở khung tên
+      const f = `BT /F1 6 Tf 1050 30 Td (LOCATION:) Tj ET BT /F1 6 Tf 1100 30 Td (${t}) Tj ET BT /F1 6 Tf 1050 20 Td (PAGE NAME:) Tj ET BT /F1 6 Tf 1100 20 Td (9) Tj ET`;
+      objs[k] = objs[k].replace('/Contents 4 0 R', `/Contents[4 0 R ${n} 0 R]`); objs.push(`<</Length ${f.length}>>\nstream\n${f}\nendstream`);
+    }
   }
   let pdf = '%PDF-1.4\n'; const off = objs.map((s, i) => { const p = pdf.length; pdf += `${i + 1} 0 obj\n${s}\nendobj\n`; return p; }), x = pdf.length;
   pdf += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n${off.map((n) => String(n).padStart(10, '0') + ' 00000 n \n').join('')}trailer\n<</Size ${objs.length + 1}/Root 1 0 R>>\nstartxref\n${x}\n%%EOF`;

@@ -23,7 +23,7 @@ const lum = (a) => { // màu tô: 0 đen, 1 trắng
 };
 
 export function shapes(list, OPS, base) {
-  const segs = [], arcs = [], circles = [], rects = [];
+  const segs = [], arcs = [], circles = [], rects = [], fills = [];
   let st = { m: base, dash: false, fill: 0 }, path = [];
   const stack = [];
   const PAINT = new Map([[OPS.stroke, 1], [OPS.closeStroke, 5], [OPS.fill, 2], [OPS.eoFill, 2], [OPS.fillStroke, 3], [OPS.eoFillStroke, 3], [OPS.closeFillStroke, 7], [OPS.closeEOFillStroke, 7], [OPS.endPath, 0]]);
@@ -44,6 +44,7 @@ export function shapes(list, OPS, base) {
         }
         if (stroke) { rects.push({ x0: Math.min(a[0], b[0]), y0: Math.min(a[1], b[1]), x1: Math.max(a[0], b[0]), y1: Math.max(a[1], b[1]) }); continue; }
       }
+      if (dark && st.fill < 0.35) { const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]); fills.push({ n: pts.length - 1, x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) }); }
       if (!stroke) continue;
       let cur = null;
       for (let i = 1; i < pts.length; i++) {
@@ -100,7 +101,7 @@ export function shapes(list, OPS, base) {
     g.ang += len / r; g.arcs.push(arc);
   }
   for (const g of groups) if (g.ang > 5.9) circles.push({ x: g.x, y: g.y, r: g.r, dot: false }); else keep.push(...g.arcs);
-  return { segs, arcs: keep, circles, rects };
+  return { segs, arcs: keep, circles, rects, fills };
 }
 
 export function words(items, base) {
@@ -125,8 +126,8 @@ export function words(items, base) {
   return res.map(({ s, h, P, dx }) => ({ s, h, turn: (Math.round(Math.atan2(dx[1], dx[0]) / (Math.PI / 2)) + 4) % 4, x0: Math.min(...P.map((p) => p[0])), x1: Math.max(...P.map((p) => p[0])), y0: Math.min(...P.map((p) => p[1])), y1: Math.max(...P.map((p) => p[1])) }));
 }
 
-export async function readPage(page, OPS) {
+export const readTexts = async (page) => words((await page.getTextContent()).items, page.getViewport({ scale: 1 }).transform);
+export async function readPage(page, OPS, texts) {
   const vp = page.getViewport({ scale: 1 });
-  const [list, text] = await Promise.all([page.getOperatorList(), page.getTextContent()]);
-  return { w: vp.width, h: vp.height, ...shapes(list, OPS, vp.transform), texts: words(text.items, vp.transform) };
+  return { w: vp.width, h: vp.height, ...shapes(await page.getOperatorList(), OPS, vp.transform), texts: texts || await readTexts(page) };
 }
